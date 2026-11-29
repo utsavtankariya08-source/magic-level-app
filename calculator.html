@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Levels Calculator | Premium Fintech Engine</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <!-- ============================================================
+         🔐 ACCESS GUARD — verifies token + session before loading
+         ============================================================ -->
+    <script>
+    (function guard(){
+      const DB_KEY = 'magic_admin_users_v1';
+      let users = [];
+      try { users = JSON.parse(localStorage.getItem(DB_KEY)) || []; } catch(e){}
+
+      const params = new URLSearchParams(location.search);
+      const token = params.get('token') || '';
+      const session = sessionStorage.getItem('magic_access');
+
+      let ok = false;
+      let rec = null;
+
+      if(token){
+        rec = users.find(u => u.token === token);
+      } else if(session){
+        try {
+          const s = JSON.parse(session);
+          rec = users.find(u => u.token === s.token);
+        } catch(e){}
+      }
+
+      if(rec && Date.now() <= rec.expiresAt){
+        ok = true;
+        // keep session fresh
+        sessionStorage.setItem('magic_access', JSON.stringify({
+          token: rec.token, user: rec.username, expiresAt: rec.expiresAt
+        }));
+      }
+
+      if(!ok){
+        document.documentElement.innerHTML = `
+          <body style="background:#0b0f19;color:#f8fafc;font-family:Inter,sans-serif;
+                       display:flex;justify-content:center;align-items:center;
+                       min-height:100vh;margin:0;padding:24px;text-align:center">
+            <div style="background:#111827;border:1px solid #374151;border-radius:20px;
+                        padding:40px;max-width:420px">
+              <div style="font-size:3rem;margin-bottom:16px">🚫</div>
+              <h2 style="font-size:1.4rem;margin-bottom:12px">Access Denied</h2>
+              <p style="color:#94a3b8;font-size:.9rem;line-height:1.6;margin-bottom:20px">
+                ${!rec ? 'Invalid or missing access token.' : 'Your access link has EXPIRED.'}
+              </p>
+              <a href="access.html" style="color:#818cf8;font-weight:700">← Go to Login</a>
+            </div>
+          </body>`;
+        return;
+      }
+    })();
+    </script>
+
+    <style>
+        /* ============ (ALL ORIGINAL STYLES — UNCHANGED) ============ */
+        :root{
+            --bg-body:#f8fafc; --bg-card:#ffffff; --bg-input:#f1f5f9;
+            --text-main:#0f172a; --text-muted:#64748b; --border-color:#e2e8f0;
+            --primary:#4f46e5; --primary-hover:#4338ca; --primary-glow:rgba(79,70,229,.2);
+            --btn-text:#ffffff; --header-grad-start:#0f172a; --header-grad-end:#475569;
+            --tbl-bg:#ffffff; --tbl-border:#e2e8f0; --tbl-header-bg:#f8fafc; --tbl-header-text:#0f172a;
+            --row-res-bg:#ecfdf5; --row-res-text:#047857; --row-res-border:#a7f3d0;
+            --row-neu-bg:#eff6ff; --row-neu-text:#1d4ed8; --row-neu-border:#bfdbfe;
+            --row-sup-bg:#fef2f2; --row-sup-text:#b91c1c; --row-sup-border:#fecaca;
+            --radius-md:12px; --radius-xl:24px; --font-mono:'JetBrains Mono',monospace;
+        }
+        @media (prefers-color-scheme: dark){
+            :root{
+                --bg-body:#0b0f19; --bg-card:#111827; --bg-input:#1f2937;
+                --text-main:#f8fafc; --text-muted:#94a3b8; --border-color:#374151;
+                --primary:#6366f1; --primary-hover:#818cf8; --primary-glow:rgba(99,102,241,.3);
+                --header-grad-start:#ffffff; --header-grad-end:#94a3b8;
+                --tbl-bg:#111827; --tbl-border:#374151; --tbl-header-bg:#1f2937; --tbl-header-text:#f8fafc;
+                --row-res-bg:rgba(16,185,129,.08); --row-res-text:#34d399; --row-res-border:rgba(16,185,129,.2);
+                --row-neu-bg:rgba(59,130,246,.08); --row-neu-text:#60a5fa; --row-neu-border:rgba(59,130,246,.2);
+                --row-sup-bg:rgba(239,68,68,.08); --row-sup-text:#f87171; --row-sup-border:rgba(239,68,68,.2);
+            }
+        }
+        *{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased}
+        body{background-color:var(--bg-body);color:var(--text-main);min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:24px 16px;transition:background-color .3s,color .3s}
+        .layout-wrapper{width:100%;max-width:1200px;display:flex;flex-direction:column;gap:32px}
+        @media (min-width:900px){.layout-wrapper{flex-direction:row;align-items:flex-start;padding-top:40px}.left-panel{width:420px;flex-shrink:0;position:sticky;top:40px}.right-panel{flex-grow:1;min-width:0}}
+        .panel{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-xl);box-shadow:0 4px 20px -2px rgba(0,0,0,.05);padding:32px;display:none;animation:slideUp .4s cubic-bezier(.16,1,.3,1) forwards;opacity:0;transform:translateY(10px);transition:background-color .3s,border-color .3s}
+        @media (prefers-color-scheme: dark){.panel{box-shadow:0 4px 20px -2px rgba(0,0,0,.3)}}
+        .panel.active{display:block}
+        @keyframes slideUp{to{opacity:1;transform:translateY(0)}}
+        .header-title{font-size:1.75rem;font-weight:800;letter-spacing:-.03em;margin-bottom:8px;background:linear-gradient(to right,var(--header-grad-start),var(--header-grad-end));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+        .header-subtitle{color:var(--text-muted);font-size:.95rem;line-height:1.5;margin-bottom:32px}
+        .input-group{margin-bottom:20px}
+        label{display:block;font-size:.8rem;font-weight:600;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.05em}
+        input{width:100%;padding:16px;font-size:1.1rem;font-weight:600;font-family:var(--font-mono);border:1.5px solid var(--border-color);border-radius:var(--radius-md);background:var(--bg-input);color:var(--text-main);transition:all .2s;outline:none;-moz-appearance:textfield}
+        input.text-input{font-family:'Inter',sans-serif;font-weight:500}
+        input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+        input:focus{border-color:var(--primary);box-shadow:0 0 0 4px var(--primary-glow);background:var(--bg-card)}
+        input.invalid{border-color:#ef4444;box-shadow:0 0 0 4px rgba(239,68,68,.15)}
+        .error-msg{color:#ef4444;font-size:.75rem;margin-top:6px;display:none;font-weight:500}
+        .btn-group{display:flex;gap:12px;margin-top:32px}
+        .btn{flex:1;padding:16px 24px;font-size:1rem;font-weight:700;border:none;border-radius:var(--radius-md);cursor:pointer;transition:all .2s;display:flex;justify-content:center;align-items:center;gap:8px}
+        .btn-primary{background:var(--primary);color:var(--btn-text);box-shadow:0 4px 12px var(--primary-glow)}
+        .btn-primary:hover:not(:disabled){background:var(--primary-hover);transform:translateY(-2px);box-shadow:0 6px 16px var(--primary-glow)}
+        .btn-primary:active:not(:disabled){transform:translateY(0);box-shadow:none}
+        .btn-primary:disabled{opacity:.6;cursor:not-allowed;box-shadow:none}
+        .btn-secondary{background:transparent;color:var(--text-main);border:1.5px solid var(--border-color)}
+        .btn-secondary:hover{background:rgba(128,128,128,.1);border-color:var(--text-muted)}
+        #tableContainer{background:var(--tbl-bg);border:1px solid var(--tbl-border);border-radius:16px;overflow:hidden;margin-bottom:24px;width:100%;box-shadow:0 4px 6px -1px rgba(0,0,0,.02);position:relative}
+        .watermark-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);font-size:3.5rem;font-weight:900;color:var(--text-main);opacity:.06;pointer-events:none;z-index:10;text-transform:uppercase;white-space:nowrap;letter-spacing:4px}
+        @media (max-width:600px){.watermark-text{font-size:2.5rem}}
+        .premium-table{width:100%;border-collapse:collapse;font-size:1rem;position:relative;z-index:1}
+        .table-title-header{background:var(--tbl-header-bg);color:var(--tbl-header-text);text-align:center;font-size:1.1rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:22px;border-bottom:1px solid var(--tbl-border)}
+        .premium-table td{padding:16px 24px;border-bottom:1px solid var(--tbl-border);font-weight:600;transition:background-color .2s}
+        .premium-table tr:last-child td{border-bottom:none}
+        .row-resistance{background:var(--row-res-bg);color:var(--row-res-text)}
+        .row-resistance td{border-bottom:1px solid var(--row-res-border)}
+        .row-neutral{background:var(--row-neu-bg);color:var(--row-neu-text)}
+        .row-neutral td{border-bottom:1px solid var(--row-neu-border)}
+        .row-support{background:var(--row-sup-bg);color:var(--row-sup-text)}
+        .row-support td{border-bottom:1px solid var(--row-sup-border)}
+        .col-value{text-align:right;font-family:var(--font-mono);font-size:1.1rem;font-weight:700}
+        @media (max-width:600px){.panel{padding:24px 16px}.header-title{font-size:1.5rem}.premium-table td{padding:14px 16px;font-size:.9rem}.table-title-header{font-size:1rem;padding:18px}.col-value{font-size:1rem}.btn-group{flex-direction:column}}
+        @media (min-width:901px){.mobile-only{display:none!important}}
+        .modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(11,15,25,.95);z-index:9999;flex-direction:column;justify-content:center;align-items:center;padding:20px;backdrop-filter:blur(5px)}
+        .modal.active{display:flex}
+        .modal-content{background:var(--bg-card);padding:24px;border-radius:20px;width:100%;max-width:500px;display:flex;flex-direction:column;align-items:center;box-shadow:0 25px 50px -12px rgba(0,0,0,.5);animation:scaleUp .3s}
+        @keyframes scaleUp{from{transform:scale(.95);opacity:0}to{transform:scale(1);opacity:1}}
+        .modal-title{font-size:1.1rem;font-weight:700;margin-bottom:16px;color:var(--text-main);text-align:center}
+        .modal-instruction{font-size:.85rem;color:var(--text-muted);margin-bottom:20px;text-align:center}
+        .modal-img{width:100%;border-radius:8px;border:1px solid var(--border-color);box-shadow:0 4px 12px rgba(0,0,0,.1);margin-bottom:24px}
+        .modal-btn{width:100%;padding:16px;background:var(--primary);color:#fff;border:none;border-radius:12px;font-size:1rem;font-weight:700;cursor:pointer;display:flex;justify-content:center;align-items:center;gap:8px}
+    </style>
+</head>
+<body>
+
+<div class="layout-wrapper">
+    <div id="screen1" class="panel left-panel active">
+        <h1 class="header-title">Level Calculator</h1>
+        <p class="header-subtitle">Enter your market parameters to generate precise support and resistance levels.</p>
+        <div class="input-group"><label>Field Name</label><input type="text" id="fieldName" class="text-input" placeholder="e.g. NIFTY 50, AAPL" autocomplete="off"></div>
+        <div class="input-group"><label>Watermark Name</label><input type="text" id="watermarkName" class="text-input" placeholder="e.g. YOUR NAME / BRAND" autocomplete="off"></div>
+        <div class="input-group"><label>High Value (H)</label><input type="number" id="highValue" placeholder="0.00" step="any"><div class="error-msg" id="err-high">Required field</div></div>
+        <div class="input-group"><label>Low Value (L)</label><input type="number" id="lowValue" placeholder="0.00" step="any"><div class="error-msg" id="err-low">Required field</div></div>
+        <div class="input-group"><label>Close Value (C)</label><input type="number" id="closeValue" placeholder="0.00" step="any"><div class="error-msg" id="err-close">Required field</div></div>
+        <div class="btn-group">
+            <button id="calculateBtn" class="btn btn-primary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16.01" y2="14"></line><line x1="16" y1="18" x2="16.01" y2="18"></line><line x1="12" y1="14" x2="12.01" y2="14"></line><line x1="12" y1="18" x2="12.01" y2="18"></line><line x1="8" y1="14" x2="8.01" y2="14"></line><line x1="8" y1="18" x2="8.01" y2="18"></line></svg>
+                Calculate
+            </button>
+        </div>
+    </div>
+
+    <div id="screen2" class="panel right-panel">
+        <div id="tableContainer">
+            <div class="watermark-text" id="watermarkElement">WATERMARK</div>
+            <table class="premium-table">
+                <thead><tr><th colspan="2" class="table-title-header" id="val-header">CALCULATION FIELD</th></tr></thead>
+                <tbody>
+                    <tr class="row-resistance"><td>Resistance Final (R5)</td><td class="col-value" id="val-r5">—</td></tr>
+                    <tr class="row-resistance"><td>Resistance Major (R4)</td><td class="col-value" id="val-r4">—</td></tr>
+                    <tr class="row-resistance"><td>Resistance Minor (R3)</td><td class="col-value" id="val-r3">—</td></tr>
+                    <tr class="row-resistance"><td>Resistance Low (R2)</td><td class="col-value" id="val-r2">—</td></tr>
+                    <tr class="row-resistance"><td>Resistance Base (R1)</td><td class="col-value" id="val-r1">—</td></tr>
+                    <tr class="row-neutral"><td>Neutral Point 1 (N1)</td><td class="col-value" id="val-n1">—</td></tr>
+                    <tr class="row-neutral"><td>Neutral Point 2 (N2)</td><td class="col-value" id="val-n2">—</td></tr>
+                    <tr class="row-support"><td>Support Base (S1)</td><td class="col-value" id="val-s1">—</td></tr>
+                    <tr class="row-support"><td>Support Low (S2)</td><td class="col-value" id="val-s2">—</td></tr>
+                    <tr class="row-support"><td>Support Minor (S3)</td><td class="col-value" id="val-s3">—</td></tr>
+                    <tr class="row-support"><td>Support Major (S4)</td><td class="col-value" id="val-s4">—</td></tr>
+                    <tr class="row-support"><td>Support Final (S5)</td><td class="col-value" id="val-s5">—</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="btn-group">
+            <button id="downloadBtn" class="btn btn-primary" style="flex:2;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Export Image
+            </button>
+            <button id="backBtn" class="btn btn-secondary mobile-only" style="flex:1;">Back</button>
+        </div>
+    </div>
+</div>
+
+<div id="imageModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-title">Image Generated</div>
+        <div class="modal-instruction">Long-press the image below to save it to your gallery.</div>
+        <img id="modalImg" class="modal-img" src="" alt="Generated Table">
+        <button id="closeModalBtn" class="modal-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            Close
+        </button>
+    </div>
+</div>
+
+<script>
+    (function(){
+        const screen1 = document.getElementById('screen1');
+        const screen2 = document.getElementById('screen2');
+        const fieldNameInput = document.getElementById('fieldName');
+        const watermarkNameInput = document.getElementById('watermarkName');
+        const highInput = document.getElementById('highValue');
+        const lowInput = document.getElementById('lowValue');
+        const closeInput = document.getElementById('closeValue');
+        const calculateBtn = document.getElementById('calculateBtn');
+        const backBtn = document.getElementById('backBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const tableContainer = document.getElementById('tableContainer');
+        const watermarkElement = document.getElementById('watermarkElement');
+        const imageModal = document.getElementById('imageModal');
+        const modalImg = document.getElementById('modalImg');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const errHigh = document.getElementById('err-high');
+        const errLow = document.getElementById('err-low');
+        const errClose = document.getElementById('err-close');
+        const isMobileLayout = () => window.innerWidth <= 900;
+
+        function formatNum(num){ return Number(num).toFixed(2); }
+
+        function calculateLevels(h,l,c){
+            const range1 = (h-l)/6.840149;
+            const range2 = (h-l)/4.239631;
+            const n1 = c + range1/2; const n2 = c - range1/2;
+            const r1 = n1 + range2; const s1 = n2 - range2;
+            const r2 = r1 + range2; const s2 = s1 - range2;
+            const r3 = r2 + range1; const s3 = s2 - range1;
+            const r4 = r3 + range2; const s4 = s3 - range2;
+            const r5 = r4 + range1; const s5 = s4 - range1;
+            return {r1,r2,r3,r4,r5,n1,n2,s1,s2,s3,s4,s5};
+        }
+
+        function validateInput(input, errEl){
+            input.classList.remove('invalid');
+            errEl.style.display = 'none';
+            if(input.value.trim()==='' || isNaN(parseFloat(input.value))){
+                input.classList.add('invalid'); errEl.style.display='block'; return false;
+            }
+            return true;
+        }
+
+        calculateBtn.addEventListener('click', () => {
+            const v1 = validateInput(highInput, errHigh);
+            const v2 = validateInput(lowInput, errLow);
+            const v3 = validateInput(closeInput, errClose);
+            if(!v1 || !v2 || !v3) return;
+
+            const h = parseFloat(highInput.value);
+            const l = parseFloat(lowInput.value);
+            const c = parseFloat(closeInput.value);
+            if(h <= l){ alert('High value (H) must be greater than Low value (L).'); highInput.classList.add('invalid'); lowInput.classList.add('invalid'); return; }
+
+            const originalText = calculateBtn.innerHTML;
+            calculateBtn.innerHTML = 'Calculating...';
+            calculateBtn.disabled = true;
+
+            setTimeout(() => {
+                const lv = calculateLevels(h,l,c);
+                const fieldName = fieldNameInput.value.trim() || "CALCULATION FIELD";
+                const wm = watermarkNameInput.value.trim() || "WATERMARK";
+                document.getElementById('val-header').textContent = fieldName.toUpperCase();
+                watermarkElement.textContent = wm;
+                document.getElementById('val-r1').textContent = formatNum(lv.r1);
+                document.getElementById('val-r2').textContent = formatNum(lv.r2);
+                document.getElementById('val-r3').textContent = formatNum(lv.r3);
+                document.getElementById('val-r4').textContent = formatNum(lv.r4);
+                document.getElementById('val-r5').textContent = formatNum(lv.r5);
+                document.getElementById('val-n1').textContent = formatNum(lv.n1);
+                document.getElementById('val-n2').textContent = formatNum(lv.n2);
+                document.getElementById('val-s1').textContent = formatNum(lv.s1);
+                document.getElementById('val-s2').textContent = formatNum(lv.s2);
+                document.getElementById('val-s3').textContent = formatNum(lv.s3);
+                document.getElementById('val-s4').textContent = formatNum(lv.s4);
+                document.getElementById('val-s5').textContent = formatNum(lv.s5);
+                if(isMobileLayout()){ screen1.classList.remove('active'); screen2.classList.add('active'); window.scrollTo({top:0,behavior:'smooth'}); }
+                calculateBtn.innerHTML = originalText; calculateBtn.disabled = false;
+            }, 300);
+        });
+
+        backBtn.addEventListener('click', () => { screen2.classList.remove('active'); screen1.classList.add('active'); window.scrollTo({top:0,behavior:'smooth'}); });
+
+        window.addEventListener('resize', () => {
+            if(!isMobileLayout()){ screen1.classList.add('active'); screen2.classList.add('active'); }
+        });
+        if(!isMobileLayout()) screen2.classList.add('active');
+
+        downloadBtn.addEventListener('click', () => {
+            const originalText = downloadBtn.innerHTML;
+            downloadBtn.innerHTML = 'Generating...'; downloadBtn.disabled = true;
+            const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const exportBgColor = isDark ? '#111827' : '#ffffff';
+            setTimeout(() => {
+                html2canvas(tableContainer, {scale:3, backgroundColor:exportBgColor, useCORS:true, logging:false})
+                .then(canvas => {
+                    const imgData = canvas.toDataURL('image/png');
+                    const isMobileDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+                    if(isMobileDevice){ modalImg.src = imgData; imageModal.classList.add('active'); }
+                    else {
+                        const link = document.createElement('a');
+                        link.download = `Levels_${fieldNameInput.value.trim().replace(/\s+/g,'_')||'Data'}.png`;
+                        link.href = imgData;
+                        document.body.appendChild(link); link.click(); document.body.removeChild(link);
+                    }
+                }).catch(err => { console.error(err); alert("Failed to generate image."); })
+                  .finally(() => { downloadBtn.innerHTML = originalText; downloadBtn.disabled = false; });
+            }, 200);
+        });
+
+        closeModalBtn.addEventListener('click', () => { imageModal.classList.remove('active'); modalImg.src = ''; });
+
+        [fieldNameInput, watermarkNameInput, highInput, lowInput, closeInput].forEach(input => {
+            input.addEventListener('keypress', e => { if(e.key === 'Enter') calculateBtn.click(); });
+            input.addEventListener('input', function(){
+                this.classList.remove('invalid');
+                if(this.id === 'highValue') errHigh.style.display = 'none';
+                if(this.id === 'lowValue') errLow.style.display = 'none';
+                if(this.id === 'closeValue') errClose.style.display = 'none';
+            });
+        });
+    })();
+</script>
+</body>
+</html>

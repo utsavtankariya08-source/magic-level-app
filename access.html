@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+<title>Access Verification | Level Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0f19; --card:#111827; --input:#1f2937; --text:#f8fafc;
+    --muted:#94a3b8; --border:#374151; --primary:#6366f1; --primary-h:#818cf8;
+    --danger:#ef4444; --success:#10b981;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+  body{background:var(--bg);color:var(--text);min-height:100vh;display:flex;justify-content:center;align-items:center;padding:24px 16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:32px;width:100%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  h1{font-size:1.5rem;font-weight:800;margin-bottom:8px;text-align:center}
+  .subtitle{color:var(--muted);font-size:.9rem;text-align:center;margin-bottom:24px;line-height:1.5}
+  label{display:block;font-size:.75rem;font-weight:600;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.05em}
+  input{width:100%;padding:14px;font-size:1rem;background:var(--input);color:var(--text);border:1.5px solid var(--border);border-radius:10px;outline:none;transition:.2s;margin-bottom:14px}
+  input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(99,102,241,.25)}
+  .btn{width:100%;padding:14px;border:none;border-radius:10px;font-weight:700;font-size:1rem;cursor:pointer;background:var(--primary);color:#fff;transition:.2s}
+  .btn:hover{background:var(--primary-h)}
+  .btn:disabled{opacity:.6;cursor:not-allowed}
+  .error{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#f87171;padding:12px;border-radius:10px;font-size:.85rem;margin-bottom:16px;display:none;text-align:center}
+  .info{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:#34d399;padding:12px;border-radius:10px;font-size:.85rem;margin-bottom:16px;display:none;text-align:center;line-height:1.5}
+  .countdown{font-size:.78rem;color:var(--muted);text-align:center;margin-top:10px}
+  .hidden{display:none}
+  .icon{font-size:3rem;text-align:center;margin-bottom:16px}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">🔐</div>
+    <h1 id="title">Access Verification</h1>
+    <p class="subtitle" id="subtitle">Enter your credentials to open the calculator</p>
+
+    <div id="errorBox" class="error"></div>
+    <div id="infoBox" class="info"></div>
+
+    <div id="loginForm">
+      <label>Username</label>
+      <input type="text" id="uName" placeholder="username" autocomplete="off">
+      <label>Password</label>
+      <input type="password" id="uPass" placeholder="••••••" autocomplete="off">
+      <button class="btn" onclick="verifyAccess()">Unlock Calculator</button>
+      <div class="countdown" id="countdown"></div>
+    </div>
+  </div>
+
+<script>
+/* ============================================================
+   CONFIG — must match admin.html
+   ============================================================ */
+const DB_KEY = 'magic_admin_users_v1';
+
+function getUsers(){ try{ return JSON.parse(localStorage.getItem(DB_KEY)) || []; }catch(e){ return []; } }
+
+function showError(msg){
+  const b = document.getElementById('errorBox');
+  b.textContent = msg; b.style.display = 'block';
+  document.getElementById('infoBox').style.display = 'none';
+}
+function showInfo(msg){
+  const b = document.getElementById('infoBox');
+  b.textContent = msg; b.style.display = 'block';
+  document.getElementById('errorBox').style.display = 'none';
+}
+
+function getTokenFromUrl(){
+  const p = new URLSearchParams(location.search);
+  return p.get('token') || '';
+}
+
+/* ============================================================
+   VERIFY
+   ============================================================ */
+function verifyAccess(){
+  const token = getTokenFromUrl();
+  if(!token){ showError('❌ Invalid access URL. Missing token.'); return; }
+
+  const users = getUsers();
+  const rec = users.find(u => u.token === token);
+  if(!rec){ showError('❌ Access link not found or was deleted by admin.'); return; }
+
+  // check expiry
+  if(Date.now() > rec.expiresAt){
+    showError('⏰ This access link has EXPIRED. Contact admin for renewal.');
+    return;
+  }
+
+  const u = document.getElementById('uName').value.trim();
+  const p = document.getElementById('uPass').value.trim();
+
+  if(!u || !p){ showError('❌ Enter both username and password'); return; }
+
+  if(u.toLowerCase() !== rec.username.toLowerCase() || p !== rec.password){
+    showError('❌ Invalid username or password');
+    return;
+  }
+
+  // SUCCESS — store session
+  sessionStorage.setItem('magic_access', JSON.stringify({
+    token, user: rec.username, expiresAt: rec.expiresAt
+  }));
+
+  // Redirect to calculator, passing token so calculator can re-verify
+  location.href = 'calculator.html?token=' + encodeURIComponent(token);
+}
+
+/* ============================================================
+   SHOW EXPIRY COUNTDOWN
+   ============================================================ */
+function initCountdown(){
+  const token = getTokenFromUrl();
+  if(!token) return;
+  const rec = getUsers().find(u => u.token === token);
+  if(!rec) return;
+  if(Date.now() > rec.expiresAt){
+    document.getElementById('loginForm').classList.add('hidden');
+    document.getElementById('title').textContent = 'Link Expired';
+    showError('⏰ This access link has expired. Contact admin.');
+    return;
+  }
+  const el = document.getElementById('countdown');
+  function tick(){
+    const left = rec.expiresAt - Date.now();
+    if(left <= 0){ location.reload(); return; }
+    const d = Math.floor(left/86400000);
+    const h = Math.floor(left%86400000/3600000);
+    const m = Math.floor(left%3600000/60000);
+    el.textContent = `⏳ Valid for ${d}d ${h}h ${m}m`;
+  }
+  tick(); setInterval(tick, 60000);
+}
+
+initCountdown();
+
+// Enter key
+document.getElementById('uPass').addEventListener('keypress', e => {
+  if(e.key === 'Enter') verifyAccess();
+});
+</script>
+</body>
+</html>
